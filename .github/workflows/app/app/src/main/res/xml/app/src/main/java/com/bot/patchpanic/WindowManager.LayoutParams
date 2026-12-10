@@ -1,0 +1,97 @@
+package com.bot.patchpanic;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Color;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.widget.Button;
+
+public class BotService extends AccessibilityService {
+    private boolean isRunning = false;
+    private Handler handler = new Handler(Looper.getMainLooper());
+    private int step = 0;
+    private int width, height;
+
+    @Override
+    protected void onServiceConnected() {
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        width = metrics.widthPixels;
+        height = metrics.heightPixels;
+
+        WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        Button floatBtn = new Button(this);
+        floatBtn.setText("START");
+        floatBtn.setBackgroundColor(Color.parseColor("#2E7D32"));
+        floatBtn.setTextColor(Color.WHITE);
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.x = 20;
+        params.y = 300;
+
+        floatBtn.setOnClickListener(v -> {
+            isRunning = !isRunning;
+            if (isRunning) {
+                floatBtn.setText("STOP");
+                floatBtn.setBackgroundColor(Color.parseColor("#C62828"));
+                step = 0;
+                handler.post(botLoop);
+            } else {
+                floatBtn.setText("START");
+                floatBtn.setBackgroundColor(Color.parseColor("#2E7D32"));
+                handler.removeCallbacks(botLoop);
+            }
+        });
+
+        wm.addView(floatBtn, params);
+    }
+
+    private final Runnable botLoop = new Runnable() {
+        @Override
+        public void run() {
+            if (!isRunning) return;
+            if (step < 15) {
+                // Tap area papan permainan (tengah layar)
+                tap(width * 0.5f, height * 0.52f);
+                step++;
+                handler.postDelayed(this, 350);
+            } else if (step == 15) {
+                // Tap tombol Klaim (tengah agak bawah)
+                tap(width * 0.5f, height * 0.72f);
+                step++;
+                handler.postDelayed(this, 35000); // Tunggu iklan 35 detik
+            } else {
+                // Tap tombol X iklan (pojok kanan atas)
+                tap(width * 0.92f, height * 0.06f);
+                step = 0;
+                handler.postDelayed(this, 2000);
+            }
+        }
+    };
+
+    private void tap(float x, float y) {
+        Path path = new Path();
+        path.moveTo(x, y);
+        GestureDescription.Builder builder = new GestureDescription.Builder();
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 50));
+        dispatchGesture(builder.build(), null, null);
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {}
+
+    @Override
+    public void onInterrupt() {}
+}
